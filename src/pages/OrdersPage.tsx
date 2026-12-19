@@ -19,11 +19,13 @@ const STATUS_FLOW: { value: OrderStatus; label: string }[] = [
 ];
 
 export function OrdersPage() {
-  const { state, createOpticalOrder, transitionOrder } = useStore();
+  const { state, createOpticalOrder, transitionOrder, addCustomer } = useStore();
   const [view, setView] = useState<'list' | 'kanban'>('list');
   const [showNew, setShowNew] = useState(false);
 
   const [customerId, setCustomerId] = useState('');
+  const [newCustomerName, setNewCustomerName] = useState('');
+  const [newCustomerPhone, setNewCustomerPhone] = useState('');
   const [frameProductId, setFrameProductId] = useState('');
   const [lensDescription, setLensDescription] = useState('');
   const [prescriptionId, setPrescriptionId] = useState('');
@@ -37,9 +39,25 @@ export function OrdersPage() {
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
+    let finalCustomerId = customerId;
+    if (customerId === '__new__') {
+      if (!newCustomerName.trim()) {
+        alert('Enter the new customer name.');
+        return;
+      }
+      const created = addCustomer({
+        name: newCustomerName.trim(),
+        phone: newCustomerPhone.trim() || '—',
+        email: '',
+        address: '',
+        notes: 'Added from Optical Order',
+        marketingConsent: false,
+      });
+      finalCustomerId = created.id;
+    }
     const frame = state.products.find((p) => p.id === frameProductId);
     const res = createOpticalOrder({
-      customerId,
+      customerId: finalCustomerId,
       frameProductId: frame?.id,
       frameName: frame?.name || 'Customer Frame',
       lensDescription: lensDescription || 'Custom Prescription Lenses',
@@ -55,6 +73,9 @@ export function OrdersPage() {
       return;
     }
     setShowNew(false);
+    setCustomerId('');
+    setNewCustomerName('');
+    setNewCustomerPhone('');
     setLensDescription('');
     setTotalAmount('');
     setAdvancePaid('0');
@@ -224,8 +245,26 @@ export function OrdersPage() {
             <div className="grid gap-3 sm:grid-cols-2">
               <Select label="Customer *" required value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
                 <option value="">Select customer...</option>
+                <option value="__new__">+ Add new customer</option>
                 {state.customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </Select>
+              {customerId === '__new__' && (
+                <>
+                  <Input
+                    label="New Customer Name *"
+                    required
+                    value={newCustomerName}
+                    onChange={(e) => setNewCustomerName(e.target.value)}
+                    placeholder="e.g. Suresh Gowda"
+                  />
+                  <Input
+                    label="Phone Number"
+                    value={newCustomerPhone}
+                    onChange={(e) => setNewCustomerPhone(e.target.value)}
+                    placeholder="e.g. 9876543210"
+                  />
+                </>
+              )}
               <Select label="Frame (Reserves 1 unit)" value={frameProductId} onChange={(e) => {
                 setFrameProductId(e.target.value);
                 const f = state.products.find((p) => p.id === e.target.value);
