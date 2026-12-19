@@ -1,6 +1,7 @@
 import React, { Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { StoreProvider } from './lib/store';
+import { AuthProvider } from './lib/auth';
 import { AccessProvider, RequirePermission } from './lib/access';
 import { Layout } from './components/Layout';
 
@@ -49,6 +50,12 @@ const SettingsPage = React.lazy(() =>
 const LoginPage = React.lazy(() =>
   import('./pages/LoginPage').then((m) => ({ default: m.LoginPage }))
 );
+const SetupOwnerPage = React.lazy(() =>
+  import('./pages/SetupOwnerPage').then((m) => ({ default: m.SetupOwnerPage }))
+);
+const ChangePasswordPage = React.lazy(() =>
+  import('./pages/ChangePasswordPage').then((m) => ({ default: m.ChangePasswordPage }))
+);
 
 function RouteFallback() {
   return (
@@ -61,32 +68,47 @@ function RouteFallback() {
 export default function App() {
   return (
     <StoreProvider>
-      <AccessProvider>
-        <BrowserRouter>
-          <Layout>
-            <Suspense fallback={<RouteFallback />}>
-              <Routes>
-                <Route path="/" element={<RequirePermission permission="overview.view"><OverviewPage /></RequirePermission>} />
-                <Route path="/pos" element={<RequirePermission permission="pos.view"><PosPage /></RequirePermission>} />
-                <Route path="/inventory" element={<RequirePermission permission="inventory.view"><InventoryPage /></RequirePermission>} />
-                <Route path="/barcodes" element={<RequirePermission permission="barcodes.view"><BarcodeStudioPage /></RequirePermission>} />
-                <Route path="/orders" element={<RequirePermission permission="orders.view"><OrdersPage /></RequirePermission>} />
-                <Route path="/repairs" element={<RequirePermission permission="repairs.view"><ServiceRequestsPage /></RequirePermission>} />
-                <Route path="/customers" element={<RequirePermission permission="customers.view"><CustomersPage /></RequirePermission>} />
-                <Route path="/prescriptions" element={<RequirePermission permission="prescriptions.view"><PrescriptionsPage /></RequirePermission>} />
-                <Route path="/suppliers" element={<RequirePermission permission="suppliers.view"><SuppliersPage /></RequirePermission>} />
-                <Route path="/purchases" element={<RequirePermission permission="purchases.view"><PurchasesPage /></RequirePermission>} />
-                <Route path="/expenses" element={<RequirePermission permission="expenses.view"><ExpensesPage /></RequirePermission>} />
-                <Route path="/reports" element={<RequirePermission permission="reports.view"><ReportsPage /></RequirePermission>} />
-                <Route path="/closing" element={<RequirePermission permission="closing.view"><DailyClosingPage /></RequirePermission>} />
-                <Route path="/settings" element={<RequirePermission permission="settings.view"><SettingsPage /></RequirePermission>} />
-                <Route path="/login" element={<LoginPage />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </Suspense>
-          </Layout>
-        </BrowserRouter>
-      </AccessProvider>
+      <AuthProvider>
+        <AccessProvider>
+          <BrowserRouter>
+          <Suspense fallback={<RouteFallback />}>
+            <Routes>
+              {/* Standalone authentication routes — no sidebar, header, or bottom nav */}
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/setup-owner" element={<SetupOwnerPage />} />
+              <Route path="/change-password" element={<ChangePasswordPage />} />
+              {/* Authenticated application shell */}
+              <Route
+                path="/*"
+                element={
+                  <Layout>
+                    <Suspense fallback={<RouteFallback />}>
+                      <Routes>
+                        <Route path="/" element={<RequirePermission permission="overview.view"><OverviewPage /></RequirePermission>} />
+                        <Route path="/pos" element={<RequirePermission permission="pos.view"><PosPage /></RequirePermission>} />
+                        <Route path="/inventory" element={<RequirePermission permission="inventory.view"><InventoryPage /></RequirePermission>} />
+                        <Route path="/barcodes" element={<RequirePermission permission="barcodes.view"><BarcodeStudioPage /></RequirePermission>} />
+                        <Route path="/orders" element={<RequirePermission permission="orders.view"><OrdersPage /></RequirePermission>} />
+                        <Route path="/repairs" element={<RequirePermission permission="repairs.view"><ServiceRequestsPage /></RequirePermission>} />
+                        <Route path="/customers" element={<RequirePermission permission="customers.view"><CustomersPage /></RequirePermission>} />
+                        <Route path="/prescriptions" element={<RequirePermission permission="prescriptions.view"><PrescriptionsPage /></RequirePermission>} />
+                        <Route path="/suppliers" element={<RequirePermission permission="suppliers.view"><SuppliersPage /></RequirePermission>} />
+                        <Route path="/purchases" element={<RequirePermission permission="purchases.view"><PurchasesPage /></RequirePermission>} />
+                        <Route path="/expenses" element={<RequirePermission permission="expenses.view"><ExpensesPage /></RequirePermission>} />
+                        <Route path="/reports" element={<RequirePermission permission="reports.view"><ReportsPage /></RequirePermission>} />
+                        <Route path="/closing" element={<RequirePermission permission="closing.view"><DailyClosingPage /></RequirePermission>} />
+                        <Route path="/settings" element={<RequirePermission permission="settings.view"><SettingsPage /></RequirePermission>} />
+                        <Route path="*" element={<Navigate to="/" replace />} />
+                      </Routes>
+                    </Suspense>
+                  </Layout>
+                }
+              />
+            </Routes>
+          </Suspense>
+          </BrowserRouter>
+        </AccessProvider>
+      </AuthProvider>
     </StoreProvider>
   );
 }

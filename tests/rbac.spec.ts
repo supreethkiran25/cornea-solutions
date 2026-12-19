@@ -1,12 +1,13 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('Cornea OS — RBAC & Login Verification', () => {
-  test('renders private login screen with official branding and no fake auth', async ({ page }) => {
+  test('renders standalone login screen with no sidebar or header', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/login');
     await expect(page.getByRole('heading', { name: 'Cornea Solutions' })).toBeVisible();
-    await expect(page.getByText(/No public registration/i)).toBeVisible();
-    await expect(page.getByText(/Local Mode:/i)).toBeVisible();
+    await expect(page.locator('aside')).toHaveCount(0);
+    await expect(page.locator('header')).toHaveCount(0);
+    await expect(page.locator('select')).toBeVisible();
 
     // Verify password visibility toggle
     const pwdInput = page.locator('input[autocomplete="current-password"]');

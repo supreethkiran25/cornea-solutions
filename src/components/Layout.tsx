@@ -20,12 +20,14 @@ import {
   Moon,
   WifiOff,
   MoreHorizontal,
+  LogOut,
   X,
 } from 'lucide-react';
 import { useStore } from '../lib/store';
+import { useAuth } from '../lib/auth';
 import { useAccess } from '../lib/access';
 import { DEFAULT_ROLE_TEMPLATES, PermissionKey } from '../lib/permissions';
-import { isSupabaseConfigured } from '../lib/supabase';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { cn } from './ui';
 import { ScannerModal } from './ScannerModal';
 
@@ -76,6 +78,7 @@ const NAV_ITEMS = NAV_GROUPS.flatMap((g) => g.items);
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { state, mode, setMode, darkMode, toggleDarkMode, role } = useStore();
+  const { signOut } = useAuth();
   const { can, activeRole, setActiveRole } = useAccess();
   const [scanOpen, setScanOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -158,9 +161,23 @@ export function Layout({ children }: { children: React.ReactNode }) {
               {state.settings.businessName}
             </div>
             <div className="mt-0.5 text-slate-500 dark:text-slate-400">
-              Role: <span className="capitalize">{role}</span> · {mode.toUpperCase()}
+              Role: <span className="capitalize">{activeRole.name}</span> · {mode.toUpperCase()}
             </div>
           </div>
+          <button
+            onClick={async () => {
+              if (isSupabaseConfigured && supabase) {
+                await supabase.auth.signOut();
+              }
+              signOut();
+              setActiveRole(DEFAULT_ROLE_TEMPLATES[0]);
+              navigate('/login');
+            }}
+            className="mt-2 flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:text-slate-400 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span>Log out</span>
+          </button>
         </div>
       </aside>
 

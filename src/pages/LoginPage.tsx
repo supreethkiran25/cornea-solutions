@@ -1,24 +1,133 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Eye, EyeOff, Lock, AlertCircle, ArrowLeft } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Eye, EyeOff, Lock, AlertCircle } from 'lucide-react';
 import { isSupabaseConfigured } from '../lib/supabase';
-import { Button, Card, Input } from '../components/ui';
+import { DEFAULT_ROLE_TEMPLATES, RoleDefinition } from '../lib/permissions';
+import { useStore } from '../lib/store';
+import { useAuth } from '../lib/auth';
+import { useAccess } from '../lib/access';
+import { Button, Card, Input, Select } from '../components/ui';
+
+interface StoredEmployee {
+  id: string;
+  fullName: string;
+  roleId: string;
+  status: 'active' | 'suspended';
+}
+
+interface AccountOption {
+  id: string;
+  name: string;
+  roleId: string;
+  roleName: string;
+  isSuperAdmin?: boolean;
+}
 
 export function LoginPage() {
-  const [username, setUsername] = useState('');
+  const { mode } = useStore();
+  const { signInLocalDemo } = useAuth();
+  const { setActiveRole } = useAccess();
+  const navigate = useNavigate();
+
+  const accounts = useMemo<AccountOption[]>(() => {
+    const ownerOption: AccountOption = {
+      id: 'owner_ravichandra',
+      name: 'Ravichandra',
+      roleId: 'role_super_admin',
+      roleName: 'Super Admin',
+      isSuperAdmin: true,
+    };
+    try {
+      const raw = localStorage.getItem(`cornea_os_rbac_${mode}_v1`);
+      const parsed = raw
+        ? (JSON.parse(raw) as {
+            roles?: RoleDefinition[];
+            employees?: StoredEmployee[];
+          })
+        : {};
+      const roles = parsed.roles ?? DEFAULT_ROLE_TEMPLATES;
+      const activeEmployees = (parsed.employees ?? []).filter(
+        (e) => e.status === 'active'
+      );
+      const employeeOptions: AccountOption[] = activeEmployees.map((emp) => ({
+        id: emp.id,
+        name: emp.fullName,
+        roleId: emp.roleId,
+        roleName: roles.find((r) => r.id === emp.roleId)?.name ?? 'Staff',
+      }));
+      // Include every saved non-super-admin role so staff can always see/select their role
+      const roleOptions: AccountOption[] = roles
+        .filter((r) => !r.isSuperAdmin)
+        .map((r) => ({
+          id: `role_${r.id}`,
+          name: r.name,
+          roleId: r.id,
+          roleName: 'Role',
+        }));
+      return [ownerOption, ...employeeOptions, ...roleOptions];
+    } catch {
+      return [
+        ownerOption,
+        ...DEFAULT_ROLE_TEMPLATES.filter((r) => !r.isSuperAdmin).map((r) => ({
+          id: `role_${r.id}`,
+          name: r.name,
+          roleId: r.id,
+          roleName: 'Role',
+        })),
+      ];
+    }
+  }, [mode]);
+
+  const [selectedAccountId, setSelectedAccountId] = useState(
+    accounts[0]?.id ?? 'owner_ravichandra'
+  );
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setError('');
+
+    const account = accounts.find((a) => a.id === selectedAccountId);
+    if (!account) {
+      setError('Please select a valid account.');
+      return;
+    }
+
+    // Isolated Demo Mode testing only (never used for Live or production accounts)
+    if (mode === 'demo' && !isSupabaseConfigured && password === '123456') {
+      try {
+        const raw = localStorage.getItem('cornea_os_rbac_demo_v1');
+        const parsed = raw
+          ? (JSON.parse(raw) as { roles?: RoleDefinition[] })
+          : undefined;
+        const roles = parsed?.roles ?? DEFAULT_ROLE_TEMPLATES;
+        const matchedRole =
+          roles.find((r) => r.id === account.roleId) ?? DEFAULT_ROLE_TEMPLATES[0];
+        setActiveRole(matchedRole);
+        signInLocalDemo({
+          accountId: account.id,
+          displayName: account.name,
+          roleId: matchedRole.id,
+          roleName: matchedRole.name,
+          isDemo: true,
+        });
+      } catch {
+        setActiveRole(DEFAULT_ROLE_TEMPLATES[0]);
+      }
+      navigate('/');
+      return;
+    }
+
     if (!isSupabaseConfigured) {
       setError(
-        'Cloud authentication is not connected yet. Cornea OS is currently running in single-user Local Mode. Configure Supabase Auth to enable employee sign-in.'
+        mode === 'demo'
+          ? 'Incorrect demo password. For isolated Demo testing, use 123456.'
+          : 'Cloud authentication is not connected yet. Configure Supabase Auth to enable Live employee sign-in.'
       );
       return;
     }
-    setError('');
   };
 
   return (
@@ -34,7 +143,7 @@ export function LoginPage() {
             Cornea Solutions
           </h1>
           <p className="mt-0.5 text-xs text-slate-500">
-            Authorized staff sign in · No public registration
+            Select your account to sign in
           </p>
         </div>
 
@@ -42,20 +151,29 @@ export function LoginPage() {
           <div className="mb-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>
-              <strong>Local Mode:</strong> Employee login activates once Supabase Auth is configured. No passwords are stored on this device.
+              {mode === 'demo'
+                ? 'Demo Mode: Isolated fictional testing only.'
+                : 'Local Mode: Live sign-in activates once Supabase Auth is connected.'}
             </span>
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-3">
-          <Input
-            label="Username or Email"
-            required
-            autoComplete="username"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            placeholder="e.g. ravichandra"
-          />
+          <Select
+            label="Account"
+            value={selectedAccountId}
+            onChange={(e) => {
+              setSelectedAccountId(e.target.value);
+              setError('');
+            }}
+          >
+            {accounts.map((acc) => (
+              <option key={acc.id} value={acc.id}>
+                {acc.name} — {acc.roleName}
+              </option>
+            ))}
+          </Select>
+
           <div className="relative">
             <Input
               label="Password"
@@ -88,15 +206,7 @@ export function LoginPage() {
         </form>
 
         <div className="mt-5 border-t border-slate-100 pt-4 text-center text-xs text-slate-500 dark:border-slate-800">
-          Need access or a password reset? Contact Mr. Ravichandra (Store Owner).
-          <div className="mt-3">
-            <Link
-              to="/"
-              className="inline-flex items-center gap-1 font-medium text-optical-500 hover:underline"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" /> Return to Local Workspace
-            </Link>
-          </div>
+          Need access or a password reset? Contact Ravichandra (Super Admin).
         </div>
       </Card>
     </div>
