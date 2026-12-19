@@ -24,7 +24,7 @@ interface AccountOption {
 }
 
 export function LoginPage() {
-  const { mode } = useStore();
+  const { mode, setMode } = useStore();
   const { signInLocalDemo } = useAuth();
   const { setActiveRole } = useAccess();
   const navigate = useNavigate();
@@ -95,8 +95,9 @@ export function LoginPage() {
       return;
     }
 
-    // Isolated Demo Mode testing only (never used for Live or production accounts)
-    if (mode === 'demo' && !isSupabaseConfigured && password === '123456') {
+    // Isolated Local / Demo sign-in when Supabase Auth is not yet configured
+    if (!isSupabaseConfigured && password === '123456') {
+      if (mode !== 'demo') setMode('demo');
       try {
         const raw = localStorage.getItem('cornea_os_rbac_demo_v1');
         const parsed = raw
@@ -121,11 +122,7 @@ export function LoginPage() {
     }
 
     if (!isSupabaseConfigured) {
-      setError(
-        mode === 'demo'
-          ? 'Incorrect demo password. For isolated Demo testing, use 123456.'
-          : 'Cloud authentication is not connected yet. Configure Supabase Auth to enable Live employee sign-in.'
-      );
+      setError('Incorrect password. While Supabase Auth is not connected, use 123456 to enter Demo mode.');
       return;
     }
   };
@@ -174,24 +171,29 @@ export function LoginPage() {
             ))}
           </Select>
 
-          <div className="relative">
-            <Input
-              label="Password"
-              type={showPassword ? 'text' : 'password'}
-              required
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter password"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((v) => !v)}
-              className="absolute right-3 top-[31px] text-slate-400 hover:text-slate-600"
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
-            >
-              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            </button>
+          <div className="space-y-1">
+            <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
+              Password
+            </span>
+            <div className="relative">
+              <Input
+                type={showPassword ? 'text' : 'password'}
+                required
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter password"
+                className="pr-10"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
 
           {error && (
