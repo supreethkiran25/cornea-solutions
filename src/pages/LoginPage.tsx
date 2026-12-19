@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { Eye, EyeOff, Lock, AlertCircle } from 'lucide-react';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { DEFAULT_ROLE_TEMPLATES, RoleDefinition } from '../lib/permissions';
@@ -24,7 +24,7 @@ interface AccountOption {
 }
 
 export function LoginPage() {
-  const { mode, setMode } = useStore();
+  const { state, mode, setMode } = useStore();
   const { signInLocalDemo } = useAuth();
   const { setActiveRole } = useAccess();
   const navigate = useNavigate();
@@ -78,9 +78,7 @@ export function LoginPage() {
     }
   }, [mode]);
 
-  const [selectedAccountId, setSelectedAccountId] = useState(
-    accounts[0]?.id ?? 'owner_ravichandra'
-  );
+  const [selectedAccountId, setSelectedAccountId] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
@@ -158,12 +156,14 @@ export function LoginPage() {
         <form onSubmit={handleSubmit} className="space-y-3">
           <Select
             label="Account"
+            required
             value={selectedAccountId}
             onChange={(e) => {
               setSelectedAccountId(e.target.value);
               setError('');
             }}
           >
+            <option value="">Select account...</option>
             {accounts.map((acc) => (
               <option key={acc.id} value={acc.id}>
                 {acc.name} — {acc.roleName}
@@ -207,8 +207,25 @@ export function LoginPage() {
           </Button>
         </form>
 
-        <div className="mt-5 border-t border-slate-100 pt-4 text-center text-xs text-slate-500 dark:border-slate-800">
-          Need access or a password reset? Contact Ravichandra (Super Admin).
+        <div className="mt-5 space-y-2 border-t border-slate-100 pt-4 text-center text-xs text-slate-500 dark:border-slate-800">
+          <div>
+            Need access or a password reset?{' '}
+            {state.settings.phone ? (
+              <a
+                href={`tel:${state.settings.phone}`}
+                className="font-medium text-optical-500 hover:underline"
+              >
+                Contact Ravichandra
+              </a>
+            ) : (
+              <span>Contact Ravichandra (Super Admin)</span>
+            )}
+          </div>
+          <div>
+            <Link to="/change-password" className="font-medium text-optical-500 hover:underline">
+              Update Password
+            </Link>
+          </div>
         </div>
       </Card>
     </div>
