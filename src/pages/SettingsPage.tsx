@@ -14,10 +14,12 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { useStore } from '../lib/store';
+import { useAccess } from '../lib/access';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { UserRole } from '../lib/types';
 import { downloadTextFile } from '../lib/utils';
 import { Button, Card, Input, PageHeader, Select } from '../components/ui';
+import { TeamManagementPanel } from '../components/TeamManagementPanel';
 
 type SettingsSection =
   | 'profile'
@@ -47,6 +49,7 @@ export function SettingsPage() {
     exportBackupJson,
     importBackupJson,
   } = useStore();
+  const { can } = useAccess();
 
   const [active, setActive] = useState<SettingsSection>('profile');
   const [search, setSearch] = useState('');
@@ -268,41 +271,7 @@ export function SettingsPage() {
             </Card>
           )}
 
-          {active === 'team' && (
-            <Card className="space-y-3 p-5">
-              <h2 className="text-sm font-semibold">Team & Permissions</h2>
-              {mode === 'demo' ? (
-                <>
-                  <p className="text-xs text-slate-500">
-                    Role preview is enabled in <strong>Demo Mode</strong> only to inspect staff visibility.
-                  </p>
-                  <Select
-                    label="Preview Role"
-                    value={role}
-                    onChange={(e) => setRole(e.target.value as UserRole)}
-                  >
-                    <option value="owner">Owner (Full Access)</option>
-                    <option value="manager">Manager</option>
-                    <option value="sales">Sales Employee</option>
-                    <option value="inventory">Inventory Employee</option>
-                    <option value="accountant">Accountant</option>
-                  </Select>
-                </>
-              ) : (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
-                  <div className="flex items-start gap-2">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                    <div>
-                      <div className="font-semibold">Local Mode Active</div>
-                      <p className="mt-0.5">
-                        Role switching is disabled in Live mode. Real multi-user employee authentication and server-enforced permissions activate when Supabase Auth is connected.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </Card>
-          )}
+          {active === 'team' && <TeamManagementPanel mode={mode} />}
 
           {active === 'backup' && (
             <Card className="space-y-4 p-5">
@@ -327,23 +296,27 @@ export function SettingsPage() {
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() =>
-                    downloadTextFile(
-                      `cornea-os-backup-${mode}-${new Date().toISOString().slice(0, 10)}.json`,
-                      exportBackupJson(),
-                      'application/json'
-                    )
-                  }
-                >
-                  <Download className="h-4 w-4" /> Export Full Backup
-                </Button>
-                <label className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
-                  <Upload className="h-4 w-4" /> Restore Backup
-                  <input type="file" accept="application/json" className="hidden" onChange={handleImport} />
-                </label>
+                {can('backup.export') && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() =>
+                      downloadTextFile(
+                        `cornea-os-backup-${mode}-${new Date().toISOString().slice(0, 10)}.json`,
+                        exportBackupJson(),
+                        'application/json'
+                      )
+                    }
+                  >
+                    <Download className="h-4 w-4" /> Export Full Backup
+                  </Button>
+                )}
+                {can('backup.restore') && (
+                  <label className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                    <Upload className="h-4 w-4" /> Restore Backup
+                    <input type="file" accept="application/json" className="hidden" onChange={handleImport} />
+                  </label>
+                )}
                 {mode === 'demo' && (
                   <Button type="button" variant="ghost" size="sm" onClick={resetDemoWorkspace}>
                     <RotateCcw className="h-4 w-4" /> Reset Demo Data

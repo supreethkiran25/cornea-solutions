@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Plus, Search, Download, Package, SlidersHorizontal, X } from 'lucide-react';
 import { useStore } from '../lib/store';
+import { useAccess } from '../lib/access';
 import { FrameShape, FrameType, Product, ProductCategory } from '../lib/types';
 import { buildCsv, downloadTextFile, formatINR, isExpiredDate, isNearExpiry } from '../lib/utils';
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Select } from '../components/ui';
@@ -19,6 +20,7 @@ const FRAME_SHAPES: FrameShape[] = ['Round', 'Rectangle', 'Square', 'Aviator', '
 
 export function InventoryPage() {
   const { state, addProduct, adjustStock } = useStore();
+  const { can } = useAccess();
   const [query, setQuery] = useState('');
   const [catFilter, setCatFilter] = useState<string>('ALL');
   const [showAdd, setShowAdd] = useState(false);
@@ -94,11 +96,17 @@ export function InventoryPage() {
   };
 
   const handleExportCsv = () => {
+    const includeCost = can('costs.view');
+    const headers = includeCost
+      ? ['SKU', 'Barcode', 'Name', 'Brand', 'Category', 'Colour', 'Purchase Price', 'MRP', 'Selling Price', 'Stock', 'Reserved', 'Rack']
+      : ['SKU', 'Barcode', 'Name', 'Brand', 'Category', 'Colour', 'MRP', 'Selling Price', 'Stock', 'Reserved', 'Rack'];
     const csv = buildCsv(
-      ['SKU', 'Barcode', 'Name', 'Brand', 'Category', 'Colour', 'Purchase Price', 'MRP', 'Selling Price', 'Stock', 'Reserved', 'Rack'],
-      state.products.map((p) => [
-        p.sku, p.barcode, p.name, p.brand, p.category, p.colour, p.purchasePrice, p.mrp, p.sellingPrice, p.stockQty, p.reservedQty, p.rackLocation,
-      ])
+      headers,
+      state.products.map((p) =>
+        includeCost
+          ? [p.sku, p.barcode, p.name, p.brand, p.category, p.colour, p.purchasePrice, p.mrp, p.sellingPrice, p.stockQty, p.reservedQty, p.rackLocation]
+          : [p.sku, p.barcode, p.name, p.brand, p.category, p.colour, p.mrp, p.sellingPrice, p.stockQty, p.reservedQty, p.rackLocation]
+      )
     );
     downloadTextFile('cornea-inventory.csv', csv, 'text/csv;charset=utf-8');
   };
@@ -113,9 +121,11 @@ export function InventoryPage() {
             <Button variant="secondary" size="sm" onClick={handleExportCsv}>
               <Download className="h-4 w-4" /> Export CSV
             </Button>
-            <Button size="sm" onClick={() => setShowAdd(true)}>
-              <Plus className="h-4 w-4" /> Add Product
-            </Button>
+            {can('inventory.create') && (
+              <Button size="sm" onClick={() => setShowAdd(true)}>
+                <Plus className="h-4 w-4" /> Add Product
+              </Button>
+            )}
           </>
         }
       />
@@ -195,7 +205,9 @@ export function InventoryPage() {
                       </td>
                       <td className="px-4 py-3">
                         <div className="font-medium">{formatINR(p.sellingPrice)}</div>
-                        <div className="text-[11px] text-slate-500">Cost {formatINR(p.purchasePrice)}</div>
+                        {can('costs.view') && (
+                          <div className="text-[11px] text-slate-500">Cost {formatINR(p.purchasePrice)}</div>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         {p.isCustomOrder ? (
@@ -214,7 +226,7 @@ export function InventoryPage() {
                         )}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        {!p.isCustomOrder && (
+                        {!p.isCustomOrder && can('stock.adjust') && (
                           <Button
                             variant="ghost"
                             size="sm"

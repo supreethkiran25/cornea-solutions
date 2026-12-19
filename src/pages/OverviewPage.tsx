@@ -22,11 +22,13 @@ import {
   CartesianGrid,
 } from 'recharts';
 import { useStore } from '../lib/store';
+import { useAccess } from '../lib/access';
 import { formatINR, formatShortDate, isNearExpiry, isExpiredDate, isToday, round2 } from '../lib/utils';
 import { Badge, Button, Card, PageHeader } from '../components/ui';
 
 export function OverviewPage() {
   const { state, mode, setMode } = useStore();
+  const { can } = useAccess();
 
   const metrics = useMemo(() => {
     const todaySales = state.sales.filter((s) => isToday(s.createdAt));
@@ -107,7 +109,9 @@ export function OverviewPage() {
     { label: 'Collected Today', value: formatINR(metrics.todayCollected), sub: 'Cash / UPI / Card' },
     { label: 'Pending Balances', value: formatINR(metrics.pendingCustomerBalances), sub: 'Customer dues' },
     { label: 'Total Revenue', value: formatINR(metrics.monthRevenue), sub: 'All recorded sales' },
-    { label: 'Gross Profit (Est.)', value: formatINR(metrics.grossProfit), sub: 'Revenue minus COGS' },
+    ...(can('margins.view')
+      ? [{ label: 'Gross Profit (Est.)', value: formatINR(metrics.grossProfit), sub: 'Revenue minus COGS' }]
+      : []),
     { label: 'Inventory Units', value: String(metrics.totalUnits), sub: formatINR(metrics.inventoryPurchaseValue) },
     { label: 'Pending Orders', value: String(metrics.pendingOrders.length), sub: `${metrics.readyOrders.length} ready for pickup` },
     { label: 'Supplier Payables', value: formatINR(metrics.overdueSuppliers), sub: `${metrics.lowStock.length} low-stock items` },

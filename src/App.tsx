@@ -1,6 +1,7 @@
 import React, { Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { StoreProvider } from './lib/store';
+import { AccessProvider, RequirePermission } from './lib/access';
 import { Layout } from './components/Layout';
 
 const OverviewPage = React.lazy(() =>
@@ -45,6 +46,9 @@ const DailyClosingPage = React.lazy(() =>
 const SettingsPage = React.lazy(() =>
   import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage }))
 );
+const LoginPage = React.lazy(() =>
+  import('./pages/LoginPage').then((m) => ({ default: m.LoginPage }))
+);
 
 function RouteFallback() {
   return (
@@ -57,29 +61,32 @@ function RouteFallback() {
 export default function App() {
   return (
     <StoreProvider>
-      <BrowserRouter>
-        <Layout>
-          <Suspense fallback={<RouteFallback />}>
-            <Routes>
-              <Route path="/" element={<OverviewPage />} />
-              <Route path="/pos" element={<PosPage />} />
-              <Route path="/inventory" element={<InventoryPage />} />
-              <Route path="/barcodes" element={<BarcodeStudioPage />} />
-              <Route path="/orders" element={<OrdersPage />} />
-              <Route path="/repairs" element={<ServiceRequestsPage />} />
-              <Route path="/customers" element={<CustomersPage />} />
-              <Route path="/prescriptions" element={<PrescriptionsPage />} />
-              <Route path="/suppliers" element={<SuppliersPage />} />
-              <Route path="/purchases" element={<PurchasesPage />} />
-              <Route path="/expenses" element={<ExpensesPage />} />
-              <Route path="/reports" element={<ReportsPage />} />
-              <Route path="/closing" element={<DailyClosingPage />} />
-              <Route path="/settings" element={<SettingsPage />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </Suspense>
-        </Layout>
-      </BrowserRouter>
+      <AccessProvider>
+        <BrowserRouter>
+          <Layout>
+            <Suspense fallback={<RouteFallback />}>
+              <Routes>
+                <Route path="/" element={<RequirePermission permission="overview.view"><OverviewPage /></RequirePermission>} />
+                <Route path="/pos" element={<RequirePermission permission="pos.view"><PosPage /></RequirePermission>} />
+                <Route path="/inventory" element={<RequirePermission permission="inventory.view"><InventoryPage /></RequirePermission>} />
+                <Route path="/barcodes" element={<RequirePermission permission="barcodes.view"><BarcodeStudioPage /></RequirePermission>} />
+                <Route path="/orders" element={<RequirePermission permission="orders.view"><OrdersPage /></RequirePermission>} />
+                <Route path="/repairs" element={<RequirePermission permission="repairs.view"><ServiceRequestsPage /></RequirePermission>} />
+                <Route path="/customers" element={<RequirePermission permission="customers.view"><CustomersPage /></RequirePermission>} />
+                <Route path="/prescriptions" element={<RequirePermission permission="prescriptions.view"><PrescriptionsPage /></RequirePermission>} />
+                <Route path="/suppliers" element={<RequirePermission permission="suppliers.view"><SuppliersPage /></RequirePermission>} />
+                <Route path="/purchases" element={<RequirePermission permission="purchases.view"><PurchasesPage /></RequirePermission>} />
+                <Route path="/expenses" element={<RequirePermission permission="expenses.view"><ExpensesPage /></RequirePermission>} />
+                <Route path="/reports" element={<RequirePermission permission="reports.view"><ReportsPage /></RequirePermission>} />
+                <Route path="/closing" element={<RequirePermission permission="closing.view"><DailyClosingPage /></RequirePermission>} />
+                <Route path="/settings" element={<RequirePermission permission="settings.view"><SettingsPage /></RequirePermission>} />
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Suspense>
+          </Layout>
+        </BrowserRouter>
+      </AccessProvider>
     </StoreProvider>
   );
 }

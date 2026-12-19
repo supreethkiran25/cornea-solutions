@@ -23,47 +23,52 @@ import {
   X,
 } from 'lucide-react';
 import { useStore } from '../lib/store';
+import { useAccess } from '../lib/access';
+import { DEFAULT_ROLE_TEMPLATES, PermissionKey } from '../lib/permissions';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { cn } from './ui';
 import { ScannerModal } from './ScannerModal';
 
-const NAV_GROUPS = [
+const NAV_GROUPS: {
+  label: string;
+  items: { to: string; label: string; icon: typeof LayoutDashboard; permission: PermissionKey }[];
+}[] = [
   {
     label: 'WORKSPACE',
     items: [
-      { to: '/', label: 'Overview', icon: LayoutDashboard },
-      { to: '/pos', label: 'Point of Sale', icon: ShoppingCart },
-      { to: '/orders', label: 'Optical Orders', icon: ClipboardList },
+      { to: '/', label: 'Overview', icon: LayoutDashboard, permission: 'overview.view' },
+      { to: '/pos', label: 'Point of Sale', icon: ShoppingCart, permission: 'pos.view' },
+      { to: '/orders', label: 'Optical Orders', icon: ClipboardList, permission: 'orders.view' },
     ],
   },
   {
     label: 'PRODUCTS',
     items: [
-      { to: '/inventory', label: 'Inventory', icon: Package },
-      { to: '/barcodes', label: 'Barcode Studio', icon: Barcode },
-      { to: '/purchases', label: 'Purchases', icon: ShoppingBag },
-      { to: '/suppliers', label: 'Suppliers', icon: Truck },
+      { to: '/inventory', label: 'Inventory', icon: Package, permission: 'inventory.view' },
+      { to: '/barcodes', label: 'Barcode Studio', icon: Barcode, permission: 'barcodes.view' },
+      { to: '/purchases', label: 'Purchases', icon: ShoppingBag, permission: 'purchases.view' },
+      { to: '/suppliers', label: 'Suppliers', icon: Truck, permission: 'suppliers.view' },
     ],
   },
   {
     label: 'CUSTOMERS',
     items: [
-      { to: '/customers', label: 'Customers', icon: Users },
-      { to: '/prescriptions', label: 'Prescriptions', icon: Eye },
-      { to: '/repairs', label: 'Repairs & Warranty', icon: Wrench },
+      { to: '/customers', label: 'Customers', icon: Users, permission: 'customers.view' },
+      { to: '/prescriptions', label: 'Prescriptions', icon: Eye, permission: 'prescriptions.view' },
+      { to: '/repairs', label: 'Repairs & Warranty', icon: Wrench, permission: 'repairs.view' },
     ],
   },
   {
     label: 'BUSINESS',
     items: [
-      { to: '/expenses', label: 'Expenses', icon: Receipt },
-      { to: '/reports', label: 'Reports', icon: BarChart3 },
-      { to: '/closing', label: 'Daily Closing', icon: CalendarCheck },
+      { to: '/expenses', label: 'Expenses', icon: Receipt, permission: 'expenses.view' },
+      { to: '/reports', label: 'Reports', icon: BarChart3, permission: 'reports.view' },
+      { to: '/closing', label: 'Daily Closing', icon: CalendarCheck, permission: 'closing.view' },
     ],
   },
   {
     label: 'SYSTEM',
-    items: [{ to: '/settings', label: 'Settings', icon: Settings }],
+    items: [{ to: '/settings', label: 'Settings', icon: Settings, permission: 'settings.view' }],
   },
 ];
 
@@ -71,6 +76,7 @@ const NAV_ITEMS = NAV_GROUPS.flatMap((g) => g.items);
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { state, mode, setMode, darkMode, toggleDarkMode, role } = useStore();
+  const { can, activeRole, setActiveRole } = useAccess();
   const [scanOpen, setScanOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [online, setOnline] = useState(navigator.onLine);
@@ -113,33 +119,37 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </div>
 
         <nav className="flex-1 space-y-4 overflow-y-auto p-3">
-          {NAV_GROUPS.map((group) => (
-            <div key={group.label}>
-              <div className="mb-1 px-3 text-[10px] font-semibold tracking-wider text-slate-400 dark:text-slate-500">
-                {group.label}
+          {NAV_GROUPS.map((group) => {
+            const visibleItems = group.items.filter((i) => can(i.permission));
+            if (visibleItems.length === 0) return null;
+            return (
+              <div key={group.label}>
+                <div className="mb-1 px-3 text-[10px] font-semibold tracking-wider text-slate-400 dark:text-slate-500">
+                  {group.label}
+                </div>
+                <div className="space-y-0.5">
+                  {visibleItems.map(({ to, label, icon: Icon }) => (
+                    <NavLink
+                      key={to}
+                      to={to}
+                      end={to === '/'}
+                      className={({ isActive }) =>
+                        cn(
+                          'flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors',
+                          isActive
+                            ? 'bg-optical-50 text-optical-600 dark:bg-optical-500/15 dark:text-blue-300'
+                            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'
+                        )
+                      }
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span>{label}</span>
+                    </NavLink>
+                  ))}
+                </div>
               </div>
-              <div className="space-y-0.5">
-                {group.items.map(({ to, label, icon: Icon }) => (
-                  <NavLink
-                    key={to}
-                    to={to}
-                    end={to === '/'}
-                    className={({ isActive }) =>
-                      cn(
-                        'flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors',
-                        isActive
-                          ? 'bg-optical-50 text-optical-600 dark:bg-optical-500/15 dark:text-blue-300'
-                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'
-                      )
-                    }
-                  >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span>{label}</span>
-                  </NavLink>
-                ))}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </nav>
 
         <div className="border-t border-slate-100 p-3 dark:border-slate-800">
@@ -232,6 +242,20 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {mode === 'demo' && (
           <div className="no-print border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-center text-xs font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-200">
             Demo Mode Active — Viewing fictional sample data. Switch to <strong>Live</strong> for real store records.
+          </div>
+        )}
+
+        {!activeRole.isSuperAdmin && (
+          <div className="no-print flex items-center justify-center gap-3 border-b border-blue-200 bg-blue-50 px-4 py-1.5 text-xs font-medium text-optical-700 dark:border-blue-900/60 dark:bg-blue-950/50 dark:text-blue-200">
+            <span>
+              Employee Access Preview: <strong>{activeRole.name}</strong>
+            </span>
+            <button
+              onClick={() => setActiveRole(DEFAULT_ROLE_TEMPLATES[0])}
+              className="rounded-md bg-white px-2 py-0.5 text-[11px] font-semibold text-optical-600 shadow-sm hover:bg-blue-50 dark:bg-slate-900"
+            >
+              Exit Preview
+            </button>
           </div>
         )}
 
